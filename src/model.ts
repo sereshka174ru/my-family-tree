@@ -63,7 +63,16 @@ export const name = (p?: Person) =>
   p ? [p.last_name, p.first_name, p.patronymic].filter(Boolean).join(' ') : '—'
 export const date = (s?: string) =>
   s ? (s.startsWith('~') ? '≈ ' : '') + s.replace('~', '').split('-').reverse().join('.') : ''
-export const year = (s?: string) => s?.replace('~', '≈ ').split('-')[0] || ''
+export function localDate(timestamp: string) {
+  return new Date(timestamp).toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+}
+export function localDateTime(timestamp: string) {
+  return localDate(timestamp) + ' ' + new Date(timestamp).toLocaleTimeString('ru-RU')
+}
 export const compare = (a?: string, b?: string) =>
   (a?.replace('~', '') || '~').localeCompare(b?.replace('~', '') || '~')
 export const parent = (r: Relation) => ['biological', 'adoptive'].includes(r.kind)

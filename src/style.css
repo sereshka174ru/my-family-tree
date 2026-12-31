@@ -366,13 +366,15 @@ dialog .map {
   align-items: center;
   gap: 12px;
   padding: 12px;
-  width: 224px;
-  height: 86px;
   background: var(--card);
   border: 2px solid var(--line);
   box-shadow: var(--shadow);
   border-radius: 16px;
   cursor: pointer;
+}
+.react-flow__node-person .title small {
+  white-space: nowrap;
+  font-size: 0.8rem;
 }
 .react-flow__node-person.selected {
   border-color: #6a994e;

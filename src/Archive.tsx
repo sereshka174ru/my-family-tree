@@ -1,5 +1,5 @@
 import { db, run, useFamily, useFile, file, path, bucket } from './data'
-import { date, name, uuid, timeline, download, type Media } from './model'
+import { date, localDate, name, uuid, timeline, download, type Media } from './model'
 import { Form, Field, People } from './ui'
 import { Plus, FileText } from 'lucide-react'
 const types = [
@@ -202,7 +202,7 @@ export function View({ m }: { m: Media }) {
       <p>{m.description}</p>
       <p>{m.source}</p>
       <small>
-        Загружено {new Date(m.created_at!).toLocaleDateString('ru')} · {m.uploader}
+        Загружено {localDate(m.created_at!)} · {m.uploader}
       </small>
       <div className="row">
         {f.media_persons

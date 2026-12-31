@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { run, db, useFamily, type Role } from './data'
-import { download, name, type Family } from './model'
+import { date, download, localDate, localDateTime, name, type Family } from './model'
 import { Form, Field } from './ui'
 import { readGed, writeGed } from './gedcom'
 import { archiveFiles } from './Archive'
@@ -30,6 +30,13 @@ const labels: Record<string, string> = {
   event_persons: 'Участник события',
   media_persons: 'Связь с архивом',
 }
+function displayChange(key: string, value: unknown) {
+  if (typeof value !== 'string') return value
+  if (['birth', 'death', 'dated', 'started', 'ended'].includes(key)) return date(value)
+  if (['created_at', 'expires_at', 'used_at'].includes(key)) return localDateTime(value)
+  return value
+}
+
 function Admin() {
   const { f, open, exec, refresh } = useFamily()
   const [members, setMembers] = useState<Member[]>([])
@@ -139,7 +146,7 @@ function Admin() {
         )}
         {invitations.map((i) => (
           <div className="row" key={i.id}>
-            {roles[i.role]} · до {new Date(i.expires_at).toLocaleDateString('ru')}{' '}
+            {roles[i.role]} · до {localDate(i.expires_at)}{' '}
             <button onClick={() => remove('invitations', i.id)}>Отозвать</button>
           </div>
         ))}
@@ -182,7 +189,7 @@ function Admin() {
         {changes.map((c) => (
           <details key={c.id}>
             <summary>
-              {new Date(c.created_at).toLocaleString('ru')} · {labels[c.entity]} ·{' '}
+              {localDateTime(c.created_at)} · {labels[c.entity]} ·{' '}
               {
                 (
                   { INSERT: 'Добавление', UPDATE: 'Изменение', DELETE: 'Удаление' } as Record<
@@ -195,7 +202,7 @@ function Admin() {
             <small>
               {c.actor} · {c.record_id}
             </small>
-            <pre>{JSON.stringify(c.changes, null, 2)}</pre>
+            <pre>{JSON.stringify(c.changes, displayChange, 2)}</pre>
           </details>
         ))}
       </article>

@@ -19,13 +19,13 @@ import {
   parent,
   name,
   kinds,
-  year,
+  date,
   download,
   type Person,
   type Family,
 } from './model'
 import { Card } from './ui'
-const width = 224,
+const width = 304,
   height = 86
 type Data = { person: Person; hidden: boolean; toggle: () => void }
 type PersonNode = Node<Data>
@@ -90,7 +90,7 @@ export async function layout(f: Family, ids: Set<string>) {
         r.kind === 'biological'
           ? ''
           : kinds[r.kind] +
-            (r.started ? ' ' + year(r.started) : '') +
+            (r.started ? ' ' + date(r.started) : '') +
             (r.former || r.ended ? ' · завершено' : ''),
       style: {
         stroke: parent(r) ? '#829a89' : '#ac7555',
@@ -133,6 +133,7 @@ function Graph() {
           people.map((p) => ({
             id: p.id,
             type: 'person',
+            style: { width, height },
             position: coords.get(p.id)!,
             selected: p.id === focus,
             data: {
@@ -270,7 +271,7 @@ export async function exportTree(f: Family, pdf: boolean) {
     ctx.font = 'bold 16px Arial'
     ctx.fillText(name(p), x + 12, y + 34, width - 24)
     ctx.font = '14px Arial'
-    ctx.fillText([year(p.birth), year(p.death)].filter(Boolean).join(' — '), x + 12, y + 60)
+    ctx.fillText([date(p.birth), date(p.death)].filter(Boolean).join(' — '), x + 12, y + 60)
   }
   if (pdf) {
     const { jsPDF } = await import('jspdf')
