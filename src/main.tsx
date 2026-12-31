@@ -88,6 +88,30 @@ function Directory() {
   )
 }
 
+function PasswordField({ newPassword }: { newPassword: boolean }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="flex flex-col gap-2">
+      <label>
+        Пароль
+        <input
+          type={visible ? 'text' : 'password'}
+          name="password"
+          required
+          minLength={6}
+          autoComplete={newPassword ? 'new-password' : 'current-password'}
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      </label>
+      <label className="row">
+        <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} />
+        Показать пароль
+      </label>
+    </div>
+  )
+}
+
 function Auth({ recovery, done }: { recovery: boolean; done: () => void }) {
   const [mode, setMode] = useState('Вход')
   const [notice, setNotice] = useState('')
@@ -134,16 +158,7 @@ function Auth({ recovery, done }: { recovery: boolean; done: () => void }) {
           </label>
         )}
         {(recovery || !reset) && (
-          <label>
-            Пароль
-            <input
-              type="password"
-              name="password"
-              required
-              minLength={6}
-              autoComplete={register || recovery ? 'new-password' : 'current-password'}
-            />
-          </label>
+          <PasswordField key={recovery ? 'recovery' : mode} newPassword={register || recovery} />
         )}
       </Form>
       {notice && <p>{notice}</p>}
