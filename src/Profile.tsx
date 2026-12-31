@@ -20,12 +20,62 @@ const fields: Partial<Record<keyof Person, string>> = {
   biography: 'Биография',
   notes: 'Заметки',
 }
+function storedDate(value: string) {
+  if (!value) return value
+  const digits = value.replace(/\D/g, '')
+  const year = digits.slice(-4)
+  const month = digits.length >= 6 ? digits.slice(-6, -4) : ''
+  const day = digits.length === 8 ? digits.slice(0, 2) : ''
+  return (value.startsWith('~') ? '~' : '') + [year, month, day].filter(Boolean).join('-')
+}
+
+function LifeDate({ k, label, value }: { k: string; label: string; value?: string }) {
+  return (
+    <label>
+      {label}
+      <input
+        name={k}
+        inputMode="numeric"
+        placeholder="ДД.ММ.ГГГГ"
+        defaultValue={date(value).replace('≈ ', '~')}
+        onChange={({ currentTarget: input }) => {
+          const raw = /^~?\d{4}-\d{2}(-\d{2})?$/.test(input.value)
+            ? date(input.value).replace('≈ ', '~')
+            : input.value
+          const prefix = /^[~≈]/.test(raw) ? '~' : ''
+          const digits = raw.replace(/\D/g, '').slice(0, 8)
+          const position = raw.slice(0, input.selectionStart ?? raw.length).replace(/\D/g, '').length
+          const formatted = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
+            .filter(Boolean)
+            .join('.')
+          input.value = prefix + formatted
+          const caret = prefix.length + position + Number(position > 2) + Number(position > 4)
+          input.setSelectionRange(caret, caret)
+          const iso = storedDate(input.value).replace('~', '')
+          const parsed = new Date(iso)
+          const valid =
+            [4, 6, 8].includes(digits.length) &&
+            !iso.startsWith('0000') &&
+            !Number.isNaN(parsed.getTime()) &&
+            parsed.toISOString().startsWith(iso)
+          input.setCustomValidity(!input.value || valid ? '' : 'Укажите корректную дату или только год')
+        }}
+        onBlur={({ currentTarget: input }) => {
+          if (input.validity.valid) input.value = date(storedDate(input.value)).replace('≈ ', '~')
+        }}
+      />
+    </label>
+  )
+}
+
 export function PersonForm({ p }: { p?: Person }) {
   const { f, save, open, go } = useFamily()
   return (
     <Form
       submit={async (data) => {
         const id = p?.id || uuid()
+        data.birth = storedDate(data.birth)
+        data.death = storedDate(data.death)
         if (
           f.persons.some(
             (x) =>
@@ -43,17 +93,20 @@ export function PersonForm({ p }: { p?: Person }) {
       }}
     >
       <div className="grid">
-        {Object.entries(fields).map(([k, label]) => (
-          <Field
-            key={k}
-            k={k}
-            label={label}
-            value={p?.[k as keyof Person] as string}
-            required={k === 'first_name'}
-            dated={['birth', 'death'].includes(k)}
-            area={['notes', 'biography', 'residence'].includes(k)}
-          />
-        ))}
+        {Object.entries(fields).map(([k, label]) =>
+          k === 'birth' || k === 'death' ? (
+            <LifeDate key={k} k={k} label={label} value={p?.[k]} />
+          ) : (
+            <Field
+              key={k}
+              k={k}
+              label={label}
+              value={p?.[k as keyof Person] as string}
+              required={k === 'first_name'}
+              area={['notes', 'biography', 'residence'].includes(k)}
+            />
+          ),
+        )}
         <label>
           Пол
           <select name="gender" defaultValue={p?.gender || ''}>
