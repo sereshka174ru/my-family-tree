@@ -1,0 +1,11 @@
+.tools/
+.git/
+.env*
+node_modules/
+dist/
+supabase/
+tests/
+*.ged
+*.backup
+*.local
+*.log

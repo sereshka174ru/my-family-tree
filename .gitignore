@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.vercel/
+supabase/.temp/
+*.log
+*.local
+*.ged
+*.zip
+*.backup
+*.key
+*.pem
+*.sql.local
+
+.tools/
