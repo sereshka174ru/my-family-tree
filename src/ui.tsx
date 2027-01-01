@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, type ReactNode, type FormEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { X, UserRound } from 'lucide-react'
 import { ActionContext, useFamily, useFile } from './data'
 import { date, name, type Person } from './model'
@@ -72,11 +72,26 @@ export function Form({
 }
 function storedDate(value: string) {
   if (!value) return value
-  const digits = value.replace(/\D/g, '')
-  const year = digits.slice(-4)
-  const month = digits.length >= 6 ? digits.slice(-6, -4) : ''
-  const day = digits.length === 8 ? digits.slice(0, 2) : ''
-  return (value.startsWith('~') ? '~' : '') + [year, month, day].filter(Boolean).join('-')
+  const prefix = value.startsWith('~') ? '~' : ''
+  return prefix + value.replace('~', '').split('.').reverse().join('-')
+}
+
+const dateFormats = ['ГГГГ', 'ММ.ГГГГ', 'ДД.ММ.ГГГГ']
+const monthDays = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+function formatDateInput(raw: string, parts: number) {
+  const prefix = /^[~≈]/.test(raw) ? '~' : ''
+  const digits = raw.replace(/\D/g, '')
+  const day = parts === 3 ? digits.slice(0, 2) : ''
+  const month = parts >= 2 ? digits.slice(day.length, day.length + 2) : ''
+  const year = digits.slice(day.length + month.length)
+  if (day.length === 1 && Number(day) > 3) return null
+  if (day.length === 2 && (Number(day) < 1 || Number(day) > 31)) return null
+  if (month.length === 1 && Number(month) > 1) return null
+  if (month.length === 2 && (Number(month) < 1 || Number(month) > 12)) return null
+  if (day && month.length === 2 && Number(day) > monthDays[Number(month) - 1]) return null
+  if (year.length > 4) return null
+  return prefix + [day, month, year].filter(Boolean).join('.')
 }
 
 function DateField({
@@ -90,46 +105,78 @@ function DateField({
   value?: string
   onDateChange?: (hasDate: boolean) => void
 }) {
+  const [parts, setParts] = useState(value ? value.split('-').length : 3)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const previous = useRef(date(value).replace('≈ ', '~'))
+
+  function update(input: HTMLInputElement, raw: string, precision: number) {
+    const position = raw.slice(0, input.selectionStart ?? raw.length).replace(/\D/g, '').length
+    const formatted = formatDateInput(raw, precision)
+    if (formatted === null) {
+      input.value = previous.current
+      const caret = Math.max(0, (input.selectionStart ?? input.value.length) - 1)
+      input.setSelectionRange(caret, caret)
+      return
+    }
+    input.value = formatted
+    previous.current = formatted
+    const offset =
+      Number(precision === 3 && position > 2) + Number(precision >= 2 && position > 2 * (precision - 1))
+    const caret = Number(formatted.startsWith('~')) + position + offset
+    input.setSelectionRange(caret, caret)
+    const iso = storedDate(formatted).replace('~', '')
+    const parsed = new Date(iso)
+    const valid =
+      formatted.replace('~', '').length === dateFormats[precision - 1].length &&
+      !iso.startsWith('0000') &&
+      !Number.isNaN(parsed.getTime()) &&
+      parsed.toISOString().startsWith(iso)
+    input.setCustomValidity(!formatted || valid ? '' : 'Укажите корректную дату')
+    onDateChange?.(valid)
+  }
+
   return (
-    <label>
-      {label}
-      <input
-        name={k}
-        data-date
-        inputMode="numeric"
-        placeholder="ДД.ММ.ГГГГ"
-        defaultValue={date(value).replace('≈ ', '~')}
-        onChange={({ currentTarget: input }) => {
-          const raw = /^~?\d{4}-\d{2}(-\d{2})?$/.test(input.value)
-            ? date(input.value).replace('≈ ', '~')
-            : input.value
-          const prefix = /^[~≈]/.test(raw) ? '~' : ''
-          const digits = raw.replace(/\D/g, '').slice(0, 8)
-          const position = Math.min(
-            8,
-            raw.slice(0, input.selectionStart ?? raw.length).replace(/\D/g, '').length,
-          )
-          const formatted = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
-            .filter(Boolean)
-            .join('.')
-          input.value = prefix + formatted
-          const caret = prefix.length + position + Number(position > 2) + Number(position > 4)
-          input.setSelectionRange(caret, caret)
-          const iso = storedDate(input.value).replace('~', '')
-          const parsed = new Date(iso)
-          const valid =
-            [4, 6, 8].includes(digits.length) &&
-            !iso.startsWith('0000') &&
-            !Number.isNaN(parsed.getTime()) &&
-            parsed.toISOString().startsWith(iso)
-          input.setCustomValidity(!input.value || valid ? '' : 'Укажите корректную дату или только год')
-          onDateChange?.(valid)
+    <div className="flex items-end gap-2">
+      <label className="flex-1">
+        {label}
+        <input
+          ref={inputRef}
+          name={k}
+          data-date
+          inputMode="numeric"
+          placeholder={dateFormats[parts - 1]}
+          defaultValue={previous.current}
+          onChange={({ currentTarget: input }) => {
+            const pasted = /^~?\d{4}(-\d{2}){1,2}$/.test(input.value)
+            const raw = pasted ? date(input.value).replace('≈ ', '~') : input.value
+            const precision = pasted ? raw.split('.').length : parts
+            if (precision !== parts) setParts(precision)
+            update(input, raw, precision)
+          }}
+        />
+      </label>
+      <select
+        aria-label={label + ' — точность'}
+        value={parts}
+        onChange={(e) => {
+          const precision = Number(e.target.value)
+          const input = inputRef.current!
+          const old = previous.current
+          const segments = old.replace('~', '').split('.')
+          const raw =
+            segments.at(-1)?.length === 4 && precision < parts
+              ? (old.startsWith('~') ? '~' : '') + segments.slice(-precision).join('.')
+              : ''
+          setParts(precision)
+          update(input, raw, precision)
+          input.focus()
         }}
-        onBlur={({ currentTarget: input }) => {
-          if (input.validity.valid) input.value = date(storedDate(input.value)).replace('≈ ', '~')
-        }}
-      />
-    </label>
+      >
+        <option value={3}>Дата</option>
+        <option value={2}>Месяц и год</option>
+        <option value={1}>Год</option>
+      </select>
+    </div>
   )
 }
 
