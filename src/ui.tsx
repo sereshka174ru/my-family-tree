@@ -79,7 +79,17 @@ function storedDate(value: string) {
   return (value.startsWith('~') ? '~' : '') + [year, month, day].filter(Boolean).join('-')
 }
 
-function DateField({ k, label, value }: { k: string; label: string; value?: string }) {
+function DateField({
+  k,
+  label,
+  value,
+  onDateChange,
+}: {
+  k: string
+  label: string
+  value?: string
+  onDateChange?: (hasDate: boolean) => void
+}) {
   return (
     <label>
       {label}
@@ -113,6 +123,7 @@ function DateField({ k, label, value }: { k: string; label: string; value?: stri
             !Number.isNaN(parsed.getTime()) &&
             parsed.toISOString().startsWith(iso)
           input.setCustomValidity(!input.value || valid ? '' : 'Укажите корректную дату или только год')
+          onDateChange?.(valid)
         }}
         onBlur={({ currentTarget: input }) => {
           if (input.validity.valid) input.value = date(storedDate(input.value)).replace('≈ ', '~')
@@ -129,6 +140,7 @@ export function Field({
   required,
   area,
   dated,
+  onDateChange,
 }: {
   label: string
   k: string
@@ -136,8 +148,9 @@ export function Field({
   required?: boolean
   area?: boolean
   dated?: boolean
+  onDateChange?: (hasDate: boolean) => void
 }) {
-  if (dated) return <DateField k={k} label={label} value={value} />
+  if (dated) return <DateField k={k} label={label} value={value} onDateChange={onDateChange} />
   const props = { name: k, defaultValue: value || '', required }
   return (
     <label>

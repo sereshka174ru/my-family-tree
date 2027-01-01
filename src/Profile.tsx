@@ -23,9 +23,16 @@ const fields: Partial<Record<keyof Person, string>> = {
 }
 const genders: Record<string, string> = { m: 'Мужской', f: 'Женский' }
 
+function showField(key: string, gender: string | undefined, hasDeath: boolean) {
+  if (key === 'maiden_name') return gender === 'f'
+  if (key === 'deathplace' || key === 'burial') return hasDeath
+  return true
+}
+
 export function PersonForm({ p }: { p?: Person }) {
   const { f, save, open, go } = useFamily()
   const [gender, setGender] = useState(p?.gender || '')
+  const [hasDeath, setHasDeath] = useState(Boolean(p?.death))
   return (
     <Form
       submit={async (data) => {
@@ -63,7 +70,7 @@ export function PersonForm({ p }: { p?: Person }) {
               </label>
             )
           }
-          if (k === 'maiden_name' && gender !== 'f') return null
+          if (!showField(k, gender, hasDeath)) return null
           return (
             <Field
               key={k}
@@ -72,6 +79,7 @@ export function PersonForm({ p }: { p?: Person }) {
               value={p?.[k as keyof Person] as string}
               required={k === 'first_name'}
               dated={['birth', 'death'].includes(k)}
+              onDateChange={k === 'death' ? setHasDeath : undefined}
               area={['notes', 'biography', 'residence'].includes(k)}
             />
           )
@@ -225,7 +233,7 @@ export function Profile({ p }: { p: Person }) {
       {p.unverified && <p>Сведения не проверены</p>}
       <dl>
         {Object.entries(fields).map(([k, v]) => {
-          if (k === 'maiden_name' && p.gender !== 'f') return null
+          if (!showField(k, p.gender, Boolean(p.death))) return null
           const text = k === 'gender' ? genders[p.gender || ''] : (p[k as keyof Person] as string)
           return (
             text && (
