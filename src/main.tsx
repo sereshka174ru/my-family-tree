@@ -60,12 +60,12 @@ function Directory() {
       <div className="row">
         <input
           type="search"
-          placeholder="Поиск по имени и фамилии"
+          placeholder="Поиск по фамилии и имени"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <select aria-label="Сортировка" onChange={(e) => setBirth(e.target.value === 'birth')}>
-          <option value="name">По имени</option>
+          <option value="name">По фамилии и имени</option>
           <option value="birth">По дате рождения</option>
         </select>
         {edit && (

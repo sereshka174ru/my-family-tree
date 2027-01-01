@@ -3,8 +3,8 @@ import { useFamily, db, run } from './data'
 import { date, name, kinds, parent, uuid, siblings, timeline, type Person, type Relation } from './model'
 import { Avatar, Form, Field, People } from './ui'
 const fields: Partial<Record<keyof Person, string>> = {
-  first_name: 'Имя',
   last_name: 'Фамилия',
+  first_name: 'Имя',
   patronymic: 'Отчество',
   gender: 'Пол',
   maiden_name: 'Девичья фамилия',
@@ -165,8 +165,8 @@ export function LinkForm({ p, r }: { p: Person; r?: Relation }) {
       )}
       {fresh ? (
         <>
-          <Field label="Имя" k="first_name" required />
           <Field label="Фамилия" k="last_name" />
+          <Field label="Имя" k="first_name" required />
         </>
       ) : (
         <People k="relative" label="Человек" exclude={p.id} ids={r ? [r.a === p.id ? r.b : r.a] : []} />
