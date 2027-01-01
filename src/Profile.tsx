@@ -6,6 +6,7 @@ const fields: Partial<Record<keyof Person, string>> = {
   first_name: 'Имя',
   last_name: 'Фамилия',
   patronymic: 'Отчество',
+  gender: 'Пол',
   maiden_name: 'Девичья фамилия',
   birth: 'Дата рождения',
   birthplace: 'Место рождения',
@@ -20,8 +21,11 @@ const fields: Partial<Record<keyof Person, string>> = {
   biography: 'Биография',
   notes: 'Заметки',
 }
+const genders: Record<string, string> = { m: 'Мужской', f: 'Женский' }
+
 export function PersonForm({ p }: { p?: Person }) {
   const { f, save, open, go } = useFamily()
+  const [gender, setGender] = useState(p?.gender || '')
   return (
     <Form
       submit={async (data) => {
@@ -43,25 +47,35 @@ export function PersonForm({ p }: { p?: Person }) {
       }}
     >
       <div className="grid">
-        {Object.entries(fields).map(([k, label]) => (
-          <Field
-            key={k}
-            k={k}
-            label={label}
-            value={p?.[k as keyof Person] as string}
-            required={k === 'first_name'}
-            dated={['birth', 'death'].includes(k)}
-            area={['notes', 'biography', 'residence'].includes(k)}
-          />
-        ))}
-        <label>
-          Пол
-          <select name="gender" defaultValue={p?.gender || ''}>
-            <option value="">Не указан</option>
-            <option value="m">Мужской</option>
-            <option value="f">Женский</option>
-          </select>
-        </label>
+        {Object.entries(fields).map(([k, label]) => {
+          if (k === 'gender') {
+            return (
+              <label key={k}>
+                {label}
+                <select name="gender" value={gender} onChange={(e) => setGender(e.target.value)}>
+                  <option value="">Не указан</option>
+                  {Object.entries(genders).map(([value, title]) => (
+                    <option key={value} value={value}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )
+          }
+          if (k === 'maiden_name' && gender !== 'f') return null
+          return (
+            <Field
+              key={k}
+              k={k}
+              label={label}
+              value={p?.[k as keyof Person] as string}
+              required={k === 'first_name'}
+              dated={['birth', 'death'].includes(k)}
+              area={['notes', 'biography', 'residence'].includes(k)}
+            />
+          )
+        })}
         <label className="row">
           <input type="checkbox" name="unverified" defaultChecked={p?.unverified} />
           Сведения не проверены
@@ -211,7 +225,8 @@ export function Profile({ p }: { p: Person }) {
       {p.unverified && <p>Сведения не проверены</p>}
       <dl>
         {Object.entries(fields).map(([k, v]) => {
-          const text = p[k as keyof Person] as string
+          if (k === 'maiden_name' && p.gender !== 'f') return null
+          const text = k === 'gender' ? genders[p.gender || ''] : (p[k as keyof Person] as string)
           return (
             text && (
               <div key={k}>
