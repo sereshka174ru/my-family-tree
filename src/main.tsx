@@ -17,11 +17,17 @@ import {
 import { db, run, Context, ActionContext, useFamily, type Role, type Panel } from './data'
 import { name, compare, uuid, type Family } from './model'
 import { Card, Dialog, Field, Form } from './ui'
-import { PersonForm, Profile, LinkForm } from './Profile'
-import { Archive, ItemForm, View } from './Archive'
-import { SettingsPage, Backup } from './Settings'
 import './style.css'
-const Tree = lazy(() => import('./Tree'))
+const loadTree = () => import('./Tree')
+const Tree = lazy(loadTree)
+const PersonForm = lazy(() => import('./Profile').then((m) => ({ default: m.PersonForm })))
+const Profile = lazy(() => import('./Profile').then((m) => ({ default: m.Profile })))
+const LinkForm = lazy(() => import('./Profile').then((m) => ({ default: m.LinkForm })))
+const Archive = lazy(() => import('./Archive').then((m) => ({ default: m.Archive })))
+const ItemForm = lazy(() => import('./Archive').then((m) => ({ default: m.ItemForm })))
+const View = lazy(() => import('./Archive').then((m) => ({ default: m.View })))
+const SettingsPage = lazy(() => import('./Settings').then((m) => ({ default: m.SettingsPage })))
+const Backup = lazy(() => import('./Settings').then((m) => ({ default: m.Backup })))
 const FamilyMap = lazy(() => import('./Map'))
 const pages = ['Древо', 'Родственники', 'Архив', 'Хронология', 'Карта семьи', 'Настройки']
 const icons = [Network, Users, ArchiveIcon, History, Map, Settings]
@@ -255,6 +261,11 @@ function App() {
     setMembers(list)
     const current = list.find((m) => m.tree_id === id) || list[0]
     if (current) {
+      // Fetch only static code alongside the RPC. Keep data access behind membership.
+      if (!members && !pending && page === 0) {
+        void loadTree().catch(() => {})
+        void import('elkjs/lib/elk.bundled.js').catch(() => {})
+      }
       const data = await run(db.rpc('family_data', { t: current.tree_id }))
       setFamily(data)
       if (!data?.persons.some((p: { id: string }) => p.id === focus))

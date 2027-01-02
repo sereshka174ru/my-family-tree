@@ -111,7 +111,7 @@ function Graph() {
   const flow = useReactFlow()
   const last = useRef('')
   useEffect(() => {
-    setHidden(new Set())
+    setHidden((prev) => (prev.size ? new Set<string>() : prev))
   }, [focus])
   useEffect(() => {
     let active = true
