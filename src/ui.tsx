@@ -4,7 +4,7 @@ import { ActionContext, useFamily, useFile } from './data'
 import { date, name, type Person } from './model'
 export function Avatar({ p }: { p: Person }) {
   const { f } = useFamily()
-  const src = useFile(f.media.find((m) => m.id === p.photo))
+  const src = useFile(f.media.find((m) => m.id === p.photo), f)
   return (
     <span className="avatar">{src && src !== 'error' ? <img alt="" src={src} /> : <UserRound />}</span>
   )
