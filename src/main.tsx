@@ -189,6 +189,43 @@ function Auth({ recovery, done }: { recovery: boolean; done: () => void }) {
   )
 }
 type Membership = { tree_id: string; role: Role; family_trees: { name: string } }
+// These two reads are the only operations routed through the same-origin API.
+async function readFamily<T>(tree?: string): Promise<T> {
+  const controller = new AbortController()
+  const read = async () => {
+    const { session } = await run(db.auth.getSession())
+    if (!session) throw new Error('Войдите снова.')
+    const response = await fetch('/api/family', {
+      method: tree ? 'POST' : 'GET',
+      headers: {
+        Authorization: 'Bearer ' + session.access_token,
+        'Content-Type': 'application/json',
+      },
+      body: tree ? JSON.stringify({ t: tree }) : undefined,
+      signal: controller.signal,
+      cache: 'no-store',
+      redirect: 'error',
+    })
+    if (response.status === 504) throw new Error('Сервер не ответил. Повторите загрузку.')
+    if (!response.ok) throw new Error('Не удалось загрузить данные. Повторите загрузку.')
+    return (await response.json()) as T
+  }
+  let timer: number | undefined
+  try {
+    return await Promise.race([
+      read(),
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => {
+          reject(new Error('Сервер не ответил за 20 секунд. Повторите загрузку.'))
+          controller.abort()
+        }, 20_000)
+      }),
+    ])
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
 function App() {
   const [session, setSession] = useState<Session | null>()
   const [recovery, setRecovery] = useState(false)
@@ -255,10 +292,9 @@ function App() {
   }, [])
   const user = session?.user
   const load = async (id?: string) => {
-    const list = (await run(
-      db.from('tree_members').select('tree_id,role,family_trees(name)').eq('user_id', user!.id),
-    )) as unknown as Membership[]
-    setMembers(list)
+    const list = await readFamily<Membership[]>()
+    // Keep invitations and refreshes available even if the family RPC fails.
+    if (members || pending) setMembers(list)
     const current = list.find((m) => m.tree_id === id) || list[0]
     if (current) {
       // Fetch only static code alongside the RPC. Keep data access behind membership.
@@ -266,11 +302,12 @@ function App() {
         void loadTree().catch(() => {})
         void import('elkjs/lib/elk.bundled.js').catch(() => {})
       }
-      const data = await run(db.rpc('family_data', { t: current.tree_id }))
+      const data = await readFamily<Family>(current.tree_id)
       setFamily(data)
       if (!data?.persons.some((p: { id: string }) => p.id === focus))
         setFocus(data?.persons[0]?.id || '')
     } else setFamily(undefined)
+    if (!members && !pending) setMembers(list)
   }
   useEffect(() => {
     if (user && !recovery) exec(() => load())
